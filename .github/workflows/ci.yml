@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Syntax-check all shipped JavaScript
+        run: |
+          for f in data/*.js assets/*.js sw.js tools/*.js; do node --check "$f"; done
+      - name: Data smoke (all 3723 pages, ledger integrity)
+        run: node tools/smoke.js
+      - name: DOM smoke (real app.js: init, navigation, lazy volumes, bookmark, storage warning)
+        run: node tools/smoke_dom.js

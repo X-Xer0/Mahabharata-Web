@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="parchment">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Mahabharata — One Page at a Time</title>
+<meta name="description" content="Page-by-page summaries of Bibek Debroy's Mahabharata translation (3723 PDF pages), with a public continuity ledger of people, places and timeline. Volumes 1–10 complete (all 3723 PDF pages): PDF pages 1–3723.">
+<meta name="theme-color" content="#241811">
+<meta property="og:type" content="website">
+<meta property="og:title" content="The Mahabharata — One Page at a Time">
+<meta property="og:description" content="A one-paragraph summary for every one of the 3723 PDF pages of Bibek Debroy's Mahabharata translation, with a public continuity ledger. Free to read, no account needed.">
+<meta property="og:site_name" content="The Mahabharata — One Page at a Time">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#page-card">Skip to the reading page</a>
+<header class="site-header">
+  <p class="header-eyebrow">Bibek Debroy’s translation · Penguin Books</p>
+  <h1 class="site-title">The Mahabharata</h1>
+  <p class="site-subtitle">One page at a time — a summary for every page of the book</p>
+  <nav class="view-tabs" aria-label="Reader views">
+    <button type="button" data-view="read" class="tab is-active" aria-pressed="true">Read</button>
+    <button type="button" data-view="contents" class="tab" aria-pressed="false">Contents</button>
+    <button type="button" data-view="people" class="tab" aria-pressed="false">People</button>
+    <button type="button" data-view="places" class="tab" aria-pressed="false">Places</button>
+    <button type="button" data-view="timeline" class="tab" aria-pressed="false">Timeline</button>
+    <button type="button" data-view="family" class="tab" aria-pressed="false">Family Line</button>
+  </nav>
+</header>
+
+<main>
+  <!-- READ VIEW -->
+  <section id="view-read" class="view is-visible" aria-label="Reading view">
+    <div class="reader-tools no-print">
+      <label class="search-box">
+        <span class="tool-label">Volume</span>
+        <select id="volume-select" aria-label="Choose volume">
+          <option value="0">Volume 1 — PDF pages 1–276</option>
+          <option value="1">Volume 2 — PDF pages 277–551</option>
+          <option value="2">Volume 3 — PDF pages 552–882</option>
+          <option value="3">Volume 4 — PDF pages 883–1185</option>
+          <option value="4">Volume 5 — PDF pages 1186–1496</option>
+          <option value="5">Volume 6 — PDF pages 1497–1767</option>
+          <option value="6">Volume 7 — PDF pages 1768–2253</option>
+          <option value="7">Volume 8 — PDF pages 2254–2988</option>
+          <option value="8">Volume 9 — PDF pages 2989–3356</option>
+          <option value="9">Volume 10 — PDF pages 3357–3723</option>
+        </select>
+      </label>
+      <label class="search-box">
+        <span class="tool-label">Search summaries</span>
+        <input id="search-input" type="search" placeholder="Name, place or word…" autocomplete="off">
+      </label>
+      <div class="tool-group" role="group" aria-label="Display options">
+        <button type="button" id="font-down" class="tool-btn" aria-label="Decrease text size">A−</button>
+        <button type="button" id="font-up" class="tool-btn" aria-label="Increase text size">A+</button>
+        <button type="button" id="theme-toggle" class="tool-btn" aria-pressed="false">Evening lamp</button>
+        <button type="button" id="print-btn" class="tool-btn">Print page</button>
+      </div>
+    </div>
+    <ul id="search-results" class="search-results no-print" hidden></ul>
+
+    <p class="pilot-note" id="pilot-note"></p>
+
+    <article class="page-card" id="page-card" aria-live="polite">
+      <div class="ornament" aria-hidden="true">
+        <span class="ornament-line"></span>
+        <svg class="lotus" viewBox="0 0 24 16" focusable="false"><path d="M12 1.5 C14.2 5.5 14.2 8.8 12 12 C9.8 8.8 9.8 5.5 12 1.5 Z M4.8 5.8 C8 7.6 10 9.8 10.6 13 C7.2 13 4.6 10.4 4.8 5.8 Z M19.2 5.8 C19.4 10.4 16.8 13 13.4 13 C14 9.8 16 7.6 19.2 5.8 Z M6 14.2 C9 15.2 15 15.2 18 14.2 L17 12.4 C14.5 13.2 9.5 13.2 7 12.4 Z"/></svg>
+        <span class="ornament-line"></span>
+      </div>
+      <h2 id="page-heading" class="page-heading"></h2>
+      <p id="page-meta" class="page-meta"></p>
+      <p id="page-summary" class="page-summary"></p>
+    </article>
+
+    <div class="page-controls no-print">
+      <button type="button" id="prev-btn" class="nav-btn">← Previous page</button>
+      <form id="jump-form" class="jump-form">
+        <label for="jump-input">Go to PDF page</label>
+        <input id="jump-input" type="number" min="1" step="1" inputmode="numeric">
+        <button type="submit" class="tool-btn">Go</button>
+      </form>
+      <button type="button" id="next-btn" class="nav-btn">Next page →</button>
+    </div>
+
+    <div class="progress-row no-print">
+      <button type="button" id="bookmark-btn" class="tool-btn" aria-pressed="false">☆ Bookmark this page</button>
+      <p class="progress-text" id="progress-text"></p>
+    </div>
+    <div class="progress-track no-print" aria-hidden="true"><div class="progress-fill" id="progress-fill"></div></div>
+    <p class="storage-note no-print" id="storage-note" hidden></p>
+  </section>
+
+  <!-- CONTENTS VIEW -->
+  <section id="view-contents" class="view" aria-label="Contents">
+    <h2 class="section-title">Contents of this batch</h2>
+    <p class="section-intro" id="contents-intro"></p>
+    <ol id="contents-list" class="contents-list"></ol>
+  </section>
+
+  <!-- PEOPLE VIEW -->
+  <section id="view-people" class="view" aria-label="People index">
+    <h2 class="section-title">People</h2>
+    <p class="section-intro">The public ledger of persons named in the pages summarized so far. Each entry lists the PDF pages where the person is named. The ledger grows with every volume.</p>
+    <label class="search-box">
+      <span class="tool-label">Filter people</span>
+      <input id="people-filter" type="search" placeholder="Type a name…" autocomplete="off">
+    </label>
+    <div id="people-list" class="ledger-list"></div>
+  </section>
+
+  <!-- PLACES VIEW -->
+  <section id="view-places" class="view" aria-label="Places index">
+    <h2 class="section-title">Places</h2>
+    <p class="section-intro">Places named in the pages summarized so far, chiefly carried from the map on PDF page 13 of this batch.</p>
+    <div id="places-list" class="ledger-list"></div>
+  </section>
+
+  <!-- TIMELINE VIEW -->
+  <section id="view-timeline" class="view" aria-label="Timeline">
+    <h2 class="section-title">Timeline</h2>
+    <p class="section-intro">What the pages summarized so far themselves state about order and dating. Legendary genealogy is shown as order, not as dated history.</p>
+    <ol id="timeline-list" class="timeline-list"></ol>
+  </section>
+
+  <!-- FAMILY VIEW -->
+  <section id="view-family" class="view" aria-label="Family line">
+    <h2 class="section-title">Family Line</h2>
+    <p class="section-intro" id="family-note"></p>
+    <ol id="family-list" class="family-list"></ol>
+    <p class="section-intro">Full printed trees stand on PDF pages 9, 10 and 11 of Volume 1. Branch lines named there, such as the Yadavas from Yadu, are summarized on those pages.</p>
+  </section>
+</main>
+
+<footer class="site-footer no-print">
+  <p>Summaries follow Bibek Debroy’s translation of the Mahabharata (Penguin Books; PDF of 3723 pages). Pages are numbered by the PDF, which is the count behind every summary. All ten volumes are complete here at PDF pages 1–3723 (Volume 1 story ends at page 226; Volume 2 story, Sections 16–32, runs pages 301–488; Volume 3 story, Sections 33–44, runs pages 576–815; Volume 4 story, Sections 45–59, runs pages 907–1132; Volume 5 story, Sections 60–66, runs pages 1208–1435; Volume 6 story, Sections 67–72, runs pages 1522–1725; Volume 7 story, Sections 73–77, runs pages 1800–2109; Volume 8 story, Sections 78–86 (part), runs pages 2286–2739; Volume 9 story, Sections 86–87 (part), runs pages 3018–3288; Volume 10 story, Sections 87–95, runs pages 3386–3670 and ends the Mahabharata; each volume is followed by preview, acknowledgements, endnotes and imprint); later volumes add one at a time and extend the ledger.</p>
+</footer>
+
+<!-- Volume 1 loads eagerly; Volumes 2–10 are lazy-loaded by assets/app.js on demand. -->
+<script src="data/vol01.js"></script>
+<script src="data/ledger.js"></script>
+<script src="assets/app.js"></script>
+<noscript><p style="text-align:center;color:#e9dcc0">This reader needs JavaScript enabled to turn its pages.</p></noscript>
+</body>
+</html>

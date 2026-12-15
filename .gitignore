@@ -1,0 +1,16 @@
+# Operating-system noise
+.DS_Store
+Thumbs.db
+
+# Local tooling / scratch
+*.log
+.tmp/
+node_modules/
+
+# Never publish the source PDF or rendered page images (copyright + size).
+# The publishable site is exactly: index.html, assets/, data/, tools/,
+# sw.js, icon.svg, manifest.webmanifest, 404.html, README/LICENSE/NOTICE.
+*.pdf
+png*/
+mahabharata_work/
+mahabharata_reader/

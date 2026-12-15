@@ -1,0 +1,13 @@
+{
+  "name": "The Mahabharata — One Page at a Time",
+  "short_name": "Mahabharata",
+  "description": "A one-paragraph summary for every one of the 3723 PDF pages of Bibek Debroy's Mahabharata translation, with a public continuity ledger.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#241811",
+  "theme_color": "#241811",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

@@ -1,0 +1,459 @@
+/* The Mahabharata reader logic.
+   One summary at a time, page jump, full-text search over all loaded
+   volumes, bookmarks and visited progress in local storage, ledger views.
+   Volume data files are lazy-loaded on demand (one script per volume);
+   Volume 1 and the ledger load eagerly for a fast first paint. */
+(function () {
+  "use strict";
+
+  var VOL_META = [
+    { key: "MB_VOL01", src: "data/vol01.js", title: "Volume 1 (Sections 1 to 15)", first: 1, last: 276 },
+    { key: "MB_VOL02", src: "data/vol02.js", title: "Volume 2 (Sections 16 to 32)", first: 277, last: 551 },
+    { key: "MB_VOL03", src: "data/vol03.js", title: "Volume 3 (Sections 33 to 44)", first: 552, last: 882 },
+    { key: "MB_VOL04", src: "data/vol04.js", title: "Volume 4 (Sections 45 to 59)", first: 883, last: 1185 },
+    { key: "MB_VOL05", src: "data/vol05.js", title: "Volume 5 (Sections 60 to 66)", first: 1186, last: 1496 },
+    { key: "MB_VOL06", src: "data/vol06.js", title: "Volume 6 (Sections 67 to 72)", first: 1497, last: 1767 },
+    { key: "MB_VOL07", src: "data/vol07.js", title: "Volume 7 (Sections 73 to 77)", first: 1768, last: 2253 },
+    { key: "MB_VOL08", src: "data/vol08.js", title: "Volume 8 (Sections 78 to 86)", first: 2254, last: 2988 },
+    { key: "MB_VOL09", src: "data/vol09.js", title: "Volume 9 (Sections 86 to 87)", first: 2989, last: 3356 },
+    { key: "MB_VOL10", src: "data/vol10.js", title: "Volume 10 (Sections 87 to 95)", first: 3357, last: 3723 }
+  ];
+  var ledger = window.MB_LEDGER;
+  var loadedVols = [];
+  var loadPromises = [];
+  var volIdx = 0;
+  var vol = null;
+  var pages = [];
+  var total = 0;
+  var setVolumeToken = 0;
+  if (window.MB_VOL01) loadedVols[0] = window.MB_VOL01;
+
+  function loadVolume(v) {
+    if (loadedVols[v]) return Promise.resolve(loadedVols[v]);
+    if (loadPromises[v]) return loadPromises[v];
+    var meta = VOL_META[v];
+    loadPromises[v] = new Promise(function (resolve, reject) {
+      var sc = document.createElement("script");
+      sc.src = meta.src;
+      sc.onload = function () {
+        loadedVols[v] = window[meta.key];
+        if (loadedVols[v]) resolve(loadedVols[v]);
+        else reject(new Error("Volume data missing: " + meta.key));
+      };
+      sc.onerror = function () {
+        loadPromises[v] = null;
+        reject(new Error("Could not load " + meta.src));
+      };
+      (document.head || document.documentElement).appendChild(sc);
+    });
+    return loadPromises[v];
+  }
+  function ensureAllVolumes() {
+    return Promise.all(VOL_META.map(function (_m, i) { return loadVolume(i); }));
+  }
+  function showLoadError(err) {
+    var note = document.getElementById("storage-note");
+    if (note) {
+      note.hidden = false;
+      note.textContent = "That volume could not be loaded on this connection. Please check your connection and try again.";
+    }
+    if (window.console && console.warn) console.warn(err);
+  }
+
+  function volIndexForPdfPage(n) {
+    for (var v = 0; v < VOL_META.length; v++) {
+      if (n >= VOL_META[v].first && n <= VOL_META[v].last) return v;
+    }
+    return -1;
+  }
+
+  var KIND_LABELS = {
+    "text": "text page",
+    "image": "page image, described in words",
+    "front-matter": "front matter",
+    "notes": "endnotes",
+    "backmatter": "back matter",
+    "blank": "blank page"
+  };
+
+  /* ---------- storage (bookmarks, progress, theme, text size) ---------- */
+  function storeGet(key) {
+    try { return window.localStorage.getItem(key); } catch (e) { return null; }
+  }
+  function storeSet(key, value) {
+    try { window.localStorage.setItem(key, value); return true; }
+    catch (e) {
+      var note = document.getElementById("storage-note");
+      if (note) {
+        note.hidden = false;
+        note.textContent = "This browser would not save your bookmarks and progress on this device. Reading still works, but marks will not be kept after the page closes.";
+      }
+      return false;
+    }
+  }
+  function storeSetList(key, set) {
+    storeSet(key, JSON.stringify(Array.from(set)));
+  }
+  function loadSet(key) {
+    try {
+      var raw = storeGet(key);
+      var arr = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(arr) ? arr : []);
+    } catch (e) { return new Set(); }
+  }
+
+  var visited = loadSet("mbh_visited_v1");
+  var bookmarks = loadSet("mbh_bookmarks_v1");
+  var current = 0;
+
+  /* ---------- helpers ---------- */
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+  function indexOfPdfPage(n) {
+    for (var i = 0; i < total; i++) { if (pages[i].n === n) return i; }
+    return -1;
+  }
+  function pageChips(on) {
+    var wrap = el("div", "page-chips");
+    (on || []).forEach(function (n) {
+      var chip = el("button", "page-chip", "PDF page " + n);
+      chip.type = "button";
+      chip.addEventListener("click", function () { goToPageNumber(n); });
+      wrap.appendChild(chip);
+    });
+    return wrap;
+  }
+
+  /* ---------- reading view ---------- */
+  var card = document.getElementById("page-card");
+  var headingEl = document.getElementById("page-heading");
+  var metaEl = document.getElementById("page-meta");
+  var summaryEl = document.getElementById("page-summary");
+  var prevBtn = document.getElementById("prev-btn");
+  var nextBtn = document.getElementById("next-btn");
+  var jumpInput = document.getElementById("jump-input");
+  var bookmarkBtn = document.getElementById("bookmark-btn");
+  var progressText = document.getElementById("progress-text");
+  var progressFill = document.getElementById("progress-fill");
+
+  var pilotNoteEl = document.getElementById("pilot-note");
+  function updatePilotNote() {
+    var m = VOL_META[volIdx];
+    pilotNoteEl.textContent =
+      "Volumes 1–10 complete — PDF pages 1–3723 of 3723 · Viewing " + m.title +
+      " (PDF pages " + m.first + "–" + m.last + "). All 3723 PDF pages are summarized.";
+  }
+  function showLoading(v) {
+    var m = VOL_META[v];
+    card.classList.add("is-loading");
+    headingEl.textContent = "Loading…";
+    metaEl.textContent = m.title + " · PDF pages " + m.first + "–" + m.last;
+    summaryEl.textContent = "Loading this volume…";
+    jumpInput.value = m.first;
+  }
+
+  function renderPage(index, dir) {
+    if (!pages.length) return;
+    card.classList.remove("is-loading");
+    current = Math.max(0, Math.min(total - 1, index));
+    var page = pages[current];
+    visited.add(page.n);
+    storeSetList("mbh_visited_v1", visited);
+    storeSet("mbh_last_v1", String(page.n));
+
+    headingEl.textContent = page.heading;
+    metaEl.textContent = "PDF page " + page.n + " of " + total + " in this batch · " +
+      vol.title + " · " + (KIND_LABELS[page.kind] || page.kind);
+    summaryEl.textContent = page.summary;
+    jumpInput.value = page.n;
+    jumpInput.max = pages[total - 1].n;
+
+    prevBtn.disabled = (volIdx === 0 && current === 0);
+    nextBtn.disabled = (volIdx === VOL_META.length - 1 && current === total - 1);
+
+    var marked = bookmarks.has(page.n);
+    bookmarkBtn.setAttribute("aria-pressed", marked ? "true" : "false");
+    bookmarkBtn.textContent = marked ? "★ Bookmarked — tap to remove" : "☆ Bookmark this page";
+
+    var volVisited = pages.filter(function (p) { return visited.has(p.n); }).length;
+    progressText.textContent = "Read " + volVisited + " of " + total + " pages in this volume" +
+      (bookmarks.size ? " · " + bookmarks.size + " bookmarked" : "");
+    progressFill.style.width = Math.round((volVisited / total) * 100) + "%";
+
+    card.classList.remove("turn-next", "turn-prev");
+    if (dir) {
+      void card.offsetWidth;
+      card.classList.add(dir > 0 ? "turn-next" : "turn-prev");
+    }
+    refreshContentsState();
+    try { window.history.replaceState(null, "", "#p" + page.n); } catch (e) {}
+  }
+
+  function setVolume(v, pdfN) {
+    var token = ++setVolumeToken;
+    var sel = document.getElementById("volume-select");
+    if (sel) sel.value = String(v);
+    if (!loadedVols[v]) showLoading(v);
+    return loadVolume(v).then(function (volObj) {
+      if (token !== setVolumeToken) return;
+      volIdx = v;
+      vol = volObj;
+      pages = vol.pages;
+      total = pages.length;
+      updatePilotNote();
+      buildContents();
+      var idx = (pdfN == null) ? 0 : indexOfPdfPage(pdfN);
+      renderPage(idx === -1 ? 0 : idx, 0);
+      refreshContentsState();
+    }).catch(showLoadError);
+  }
+
+  function goToPageNumber(n) {
+    var idx = indexOfPdfPage(n);
+    if (idx === -1) {
+      var v = volIndexForPdfPage(n);
+      if (v !== -1) {
+        showView("read");
+        setVolume(v, n);
+        return;
+      }
+      var note = document.getElementById("storage-note");
+      note.hidden = false;
+      note.textContent = "Volumes 1–10 hold PDF pages 1–3723. PDF page " + n +
+        " arrives with its own volume batch.";
+      return;
+    }
+    showView("read");
+    renderPage(idx, idx > current ? 1 : -1);
+  }
+
+  function stepPage(dir) {
+    var next = current + dir;
+    if (next >= 0 && next < total) { renderPage(next, dir); return; }
+    var v = volIdx + dir;
+    if (v < 0 || v >= VOL_META.length) return;
+    showView("read");
+    var target = dir > 0 ? VOL_META[v].first : VOL_META[v].last;
+    setVolume(v, target);
+  }
+
+  prevBtn.addEventListener("click", function () { stepPage(-1); });
+  nextBtn.addEventListener("click", function () { stepPage(1); });
+  document.getElementById("jump-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var n = parseInt(jumpInput.value, 10);
+    if (!isNaN(n)) goToPageNumber(n);
+  });
+  bookmarkBtn.addEventListener("click", function () {
+    if (!pages.length) return;
+    var n = pages[current].n;
+    if (bookmarks.has(n)) bookmarks.delete(n); else bookmarks.add(n);
+    storeSetList("mbh_bookmarks_v1", bookmarks);
+    renderPage(current, 0);
+  });
+  document.addEventListener("keydown", function (ev) {
+    var tag = (ev.target && ev.target.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
+    if (!document.getElementById("view-read").classList.contains("is-visible")) return;
+    if (ev.key === "ArrowLeft") stepPage(-1);
+    if (ev.key === "ArrowRight") stepPage(1);
+  });
+
+  /* ---------- search over this batch ---------- */
+  var searchInput = document.getElementById("search-input");
+  var searchResults = document.getElementById("search-results");
+  var searchTimer = null;
+  function runSearch(q) {
+    searchResults.innerHTML = "";
+    if (q.length < 2) { searchResults.hidden = true; return; }
+    var hits = [];
+    VOL_META.forEach(function (_m, vi) {
+      var vv = loadedVols[vi];
+      if (!vv) return;
+      vv.pages.forEach(function (p) {
+        if ((p.heading + " " + p.summary + " PDF page " + p.n).toLowerCase().indexOf(q) !== -1) hits.push(p);
+      });
+    });
+    searchResults.hidden = false;
+    if (!hits.length) {
+      searchResults.appendChild(el("li", null, "No page matches \u201c" + searchInput.value.trim() + "\u201d."));
+      return;
+    }
+    hits.forEach(function (p) {
+      var li = el("li");
+      var btn = el("button", null);
+      btn.type = "button";
+      btn.appendChild(el("span", "result-page", "PDF " + p.n));
+      btn.appendChild(el("span", null, p.heading));
+      btn.addEventListener("click", function () { goToPageNumber(p.n); });
+      li.appendChild(btn);
+      searchResults.appendChild(li);
+    });
+  }
+  searchInput.addEventListener("input", function () {
+    var q = searchInput.value.trim().toLowerCase();
+    if (searchTimer) clearTimeout(searchTimer);
+    if (q.length < 2) { searchResults.innerHTML = ""; searchResults.hidden = true; return; }
+    searchTimer = setTimeout(function () {
+      ensureAllVolumes().then(function () { runSearch(q); }).catch(function () { runSearch(q); });
+    }, 250);
+  });
+
+  /* ---------- view tabs ---------- */
+  var tabs = document.querySelectorAll(".tab");
+  function showView(name) {
+    tabs.forEach(function (tab) {
+      var active = tab.getAttribute("data-view") === name;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    document.querySelectorAll(".view").forEach(function (view) {
+      view.classList.toggle("is-visible", view.id === "view-" + name);
+    });
+  }
+  tabs.forEach(function (tab) {
+    tab.addEventListener("click", function () { showView(tab.getAttribute("data-view")); });
+  });
+
+  /* ---------- contents view ---------- */
+  var contentsList = document.getElementById("contents-list");
+  document.getElementById("contents-intro").textContent =
+    "Every PDF page in this volume, in order. Choosing a page opens its summary in the reading view.";
+  function buildContents() {
+    contentsList.innerHTML = "";
+    pages.forEach(function (p) {
+    var li = el("li");
+    li.setAttribute("data-pdf-page", String(p.n));
+    var btn = el("button", null);
+    btn.type = "button";
+    btn.appendChild(el("span", "contents-num", "PDF " + p.n));
+    btn.appendChild(el("span", null, p.heading));
+    btn.appendChild(el("span", "contents-kind", KIND_LABELS[p.kind] || p.kind));
+    btn.addEventListener("click", function () { goToPageNumber(p.n); });
+    li.appendChild(btn);
+    contentsList.appendChild(li);
+    });
+  }
+  function refreshContentsState() {
+    var currentN = pages[current].n;
+    contentsList.querySelectorAll("li").forEach(function (li) {
+      var n = parseInt(li.getAttribute("data-pdf-page"), 10);
+      li.classList.toggle("is-current", n === currentN);
+      li.classList.toggle("is-bookmarked", bookmarks.has(n));
+    });
+  }
+
+  /* ---------- ledger views: people, places, timeline, family ---------- */
+  function ledgerEntry(title, kindLabel, note, on) {
+    var box = el("div", "ledger-entry");
+    var h = el("h3", "ledger-name", title);
+    if (kindLabel) h.appendChild(el("span", "ledger-kind", kindLabel));
+    box.appendChild(h);
+    box.appendChild(el("p", "ledger-note", note));
+    box.appendChild(pageChips(on));
+    return box;
+  }
+  function renderPeople(filter) {
+    var wrap = document.getElementById("people-list");
+    wrap.innerHTML = "";
+    var q = (filter || "").trim().toLowerCase();
+    ledger.characters.forEach(function (c) {
+      if (q && (c.name + " " + c.note).toLowerCase().indexOf(q) === -1) return;
+      wrap.appendChild(ledgerEntry(c.name, c.kind, c.note, c.on));
+    });
+    if (!wrap.children.length) {
+      wrap.appendChild(el("div", "ledger-entry", "No person in the ledger matches that filter."));
+    }
+  }
+  document.getElementById("people-filter").addEventListener("input", function (ev) {
+    renderPeople(ev.target.value);
+  });
+
+  var placesWrap = document.getElementById("places-list");
+  ledger.places.forEach(function (p) {
+    placesWrap.appendChild(ledgerEntry(p.name, null, p.note, p.on));
+  });
+
+  var timelineList = document.getElementById("timeline-list");
+  ledger.timeline.forEach(function (t) {
+    var li = el("li");
+    li.appendChild(el("h3", "timeline-label", t.label));
+    li.appendChild(el("p", "timeline-detail", t.detail));
+    li.appendChild(pageChips(t.on));
+    timelineList.appendChild(li);
+  });
+
+  document.getElementById("family-note").textContent = ledger.mainLineNote;
+  var familyList = document.getElementById("family-list");
+  ledger.mainLine.forEach(function (name) {
+    familyList.appendChild(el("li", null, name));
+  });
+
+  /* ---------- display: text size, theme, print ---------- */
+  var FONT_SIZES = [17, 19, 21, 23];
+  var fontIdx = 1;
+  var savedFont = parseInt(storeGet("mbh_fontsize_v1") || "", 10);
+  if (FONT_SIZES.indexOf(savedFont) !== -1) fontIdx = FONT_SIZES.indexOf(savedFont);
+  function applyFont() {
+    document.documentElement.style.setProperty("--text-size", FONT_SIZES[fontIdx] + "px");
+  }
+  document.getElementById("font-up").addEventListener("click", function () {
+    fontIdx = Math.min(FONT_SIZES.length - 1, fontIdx + 1);
+    applyFont(); storeSet("mbh_fontsize_v1", String(FONT_SIZES[fontIdx]));
+  });
+  document.getElementById("font-down").addEventListener("click", function () {
+    fontIdx = Math.max(0, fontIdx - 1);
+    applyFont(); storeSet("mbh_fontsize_v1", String(FONT_SIZES[fontIdx]));
+  });
+
+  var themeBtn = document.getElementById("theme-toggle");
+  function applyTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    var lamp = theme === "lamp";
+    themeBtn.setAttribute("aria-pressed", lamp ? "true" : "false");
+    themeBtn.textContent = lamp ? "Daylight parchment" : "Evening lamp";
+  }
+  themeBtn.addEventListener("click", function () {
+    var next = document.documentElement.getAttribute("data-theme") === "lamp" ? "parchment" : "lamp";
+    applyTheme(next);
+    storeSet("mbh_theme_v1", next);
+  });
+  document.getElementById("print-btn").addEventListener("click", function () { window.print(); });
+
+  /* ---------- init ---------- */
+  var volumeSelect = document.getElementById("volume-select");
+  if (volumeSelect) {
+    volumeSelect.addEventListener("change", function () {
+      var target = pages.length ? pages[0].n : VOL_META[parseInt(volumeSelect.value, 10) || 0].first;
+      setVolume(parseInt(volumeSelect.value, 10) || 0, target);
+    });
+  }
+  applyTheme(storeGet("mbh_theme_v1") === "lamp" ? "lamp" : "parchment");
+  applyFont();
+  renderPeople("");
+  var last = parseInt(storeGet("mbh_last_v1") || "", 10);
+  try {
+    var hashMatch = /^#p(\d+)$/.exec(window.location.hash || "");
+    if (hashMatch) last = parseInt(hashMatch[1], 10);
+  } catch (e) {}
+  var startVol = volIndexForPdfPage(last);
+  if (startVol === -1) { startVol = 0; last = VOL_META[0].first; }
+  updatePilotNote();
+  setVolume(startVol, last).then(function () {
+    // Warm the neighbouring volume after first paint so switching feels instant.
+    setTimeout(function () {
+      var nv = volIdx + 1;
+      if (nv < VOL_META.length) loadVolume(nv).catch(function () {});
+    }, 1500);
+    // Offline support (https deployments only; harmless no-op on file://).
+    try {
+      if (typeof navigator !== "undefined" && navigator.serviceWorker && /^https?:$/.test(window.location.protocol)) {
+        navigator.serviceWorker.register("sw.js").catch(function () {});
+      }
+    } catch (e) {}
+  });
+})();

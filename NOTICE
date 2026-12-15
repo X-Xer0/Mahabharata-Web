@@ -1,0 +1,22 @@
+Attribution and rights notice
+=============================
+
+The Mahabharata — One Page at a Time is an independent, non-commercial
+reading aid. It is not published by, endorsed by, or affiliated with Penguin
+Books.
+
+Source text: Bibek Debroy's translation of the Mahabharata (Penguin Books),
+based on the Bhandarkar critical edition. The translation is copyright
+Bibek Debroy / Penguin Books India. The source PDF is NOT included in this
+repository and must not be redistributed.
+
+The one-paragraph page summaries in data/ (vol01.js … vol10.js, ledger.js)
+were written as plain-English retellings bound page-by-page to that
+translation. They are made available here for private study and reading
+only. All rights in the underlying translation remain with their owners.
+Do not use the summaries for commercial purposes. If you are a rights
+holder and wish any material removed, please open an issue on this
+repository and it will be taken down promptly.
+
+The reader software (index.html, assets/, sw.js, tools/, workflows) is
+released under the MIT License — see LICENSE.
