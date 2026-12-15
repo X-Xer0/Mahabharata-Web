@@ -12,6 +12,9 @@
 <meta property="og:site_name" content="The Mahabharata — One Page at a Time">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600&amp;family=Noto+Serif+Devanagari:wght@400;600;700&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
@@ -27,6 +30,7 @@
     <button type="button" data-view="places" class="tab" aria-pressed="false">Places</button>
     <button type="button" data-view="timeline" class="tab" aria-pressed="false">Timeline</button>
     <button type="button" data-view="family" class="tab" aria-pressed="false">Family Line</button>
+    <button type="button" data-view="gita" class="tab" aria-pressed="false">Bhagavad Gita</button>
   </nav>
 </header>
 
@@ -131,6 +135,31 @@
     <p class="section-intro" id="family-note"></p>
     <ol id="family-list" class="family-list"></ol>
     <p class="section-intro">Full printed trees stand on PDF pages 9, 10 and 11 of Volume 1. Branch lines named there, such as the Yadavas from Yadu, are summarized on those pages.</p>
+  </section>
+
+  <!-- BHAGAVAD GITA VIEW -->
+  <section id="view-gita" class="view" aria-label="Bhagavad Gita">
+    <h2 class="section-title">Bhagavad Gita</h2>
+    <p class="section-intro">The Song Celestial in the original Sanskrit (Devanagari), with a translation beside every verse — English or Hindi. In the printed translation this is
+      <button type="button" id="gita-to-vol5" class="tool-btn">Section 63 in Volume 5 (PDF page 1247)</button>.</p>
+    <div class="gita-controls no-print">
+      <label class="search-box">
+        <span class="tool-label">Chapter</span>
+        <select id="gita-chapter" aria-label="Choose a chapter of the Bhagavad Gita"></select>
+      </label>
+      <div class="tool-group" role="group" aria-label="Translation language">
+        <button type="button" id="gita-lang-en" class="tool-btn" aria-pressed="true">English</button>
+        <button type="button" id="gita-lang-hi" class="tool-btn" aria-pressed="false" lang="hi">हिन्दी</button>
+      </div>
+      <label class="gita-trans-toggle"><input type="checkbox" id="gita-trans" checked> Transliteration</label>
+    </div>
+    <p class="gita-progress" id="gita-progress"></p>
+    <div id="gita-verses" aria-live="polite"><p class="gita-loading">Open this view to load the Gita text…</p></div>
+    <div class="gita-chapter-nav no-print">
+      <button type="button" id="gita-prev" class="nav-btn">← Previous chapter</button>
+      <button type="button" id="gita-next" class="nav-btn">Next chapter →</button>
+    </div>
+    <p class="gita-credit" id="gita-credit"></p>
   </section>
 </main>
 

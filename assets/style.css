@@ -109,7 +109,7 @@ main, .site-header, .site-footer { max-width: 46rem; margin: 0 auto; }
 .search-box { display: flex; flex-direction: column; gap: .3rem; min-width: 15rem; flex: 1 1 15rem; }
 .tool-label { font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 #view-read .tool-label { color: var(--on-bg-muted); }
-.search-box input, .jump-form input {
+.search-box input, .search-box select, .jump-form input {
   font-family: var(--serif); font-size: 1rem; color: var(--ink);
   background: var(--card); border: 1px solid var(--rule); border-radius: var(--radius);
   padding: .5rem .65rem;
@@ -288,7 +288,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 
 /* Ledger views sit on a parchment leaf, like the reading page.
    Their text colours are chosen for the leaf, never for the dark background. */
-#view-contents, #view-people, #view-places, #view-timeline, #view-family {
+#view-contents, #view-people, #view-places, #view-timeline, #view-family, #view-gita {
   background: var(--card);
   border: 1.5px solid var(--rule);
   outline: 1px solid var(--rule-soft);
@@ -299,7 +299,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   margin-bottom: 1rem;
 }
 @media (max-width: 640px) {
-  #view-contents, #view-people, #view-places, #view-timeline, #view-family { padding: 1.4rem 1rem 1.6rem; }
+  #view-contents, #view-people, #view-places, #view-timeline, #view-family, #view-gita { padding: 1.4rem 1rem 1.6rem; }
 }
 
 /* Production additions: skip link + lazy-load state */
@@ -313,3 +313,23 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .page-card.is-loading { opacity: 1; }
 }
+
+/* Bhagavad Gita view */
+.gita-controls { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: end; margin-bottom: .9rem; }
+.gita-trans-toggle { color: var(--ink-soft); font-size: .95rem; display: flex; align-items: center; gap: .4rem; padding-bottom: .55rem; }
+.gita-progress { text-align: center; color: var(--muted); font-style: italic; margin: .2rem 0 .8rem; }
+.gita-verse { padding: 1.1rem 0; border-bottom: 1px solid var(--rule-soft); }
+.gita-vhead { font-variant: small-caps; letter-spacing: .04em; font-weight: 600; color: var(--maroon); margin-bottom: .3rem; }
+.gita-sa {
+  font-family: "Noto Serif Devanagari", "Noto Sans Devanagari", "Nirmala UI", "Devanagari MT", serif;
+  font-size: 1.3rem; line-height: 1.95; color: var(--ink); white-space: pre-line; margin: .15rem 0;
+}
+.gita-tr { font-style: italic; color: var(--muted); white-space: pre-line; margin: .1rem 0 .45rem; font-size: .97rem; line-height: 1.6; }
+.gita-tran { color: var(--ink-soft); line-height: 1.78; margin: .15rem 0; font-size: 1.05rem; }
+.gita-tran[lang="hi"] {
+  font-family: "Noto Serif Devanagari", "Noto Sans Devanagari", "Nirmala UI", "Devanagari MT", serif;
+  font-size: 1.12rem; line-height: 1.9;
+}
+.gita-chapter-nav { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .8rem; margin-top: 1.3rem; }
+.gita-credit { font-size: .82rem; color: var(--muted); line-height: 1.6; margin-top: 1.6rem; }
+.gita-loading { color: var(--muted); font-style: italic; text-align: center; padding: 2rem 0; }

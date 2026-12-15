@@ -2,7 +2,7 @@
    Strategy: navigations network-first (fall back to cache); static
    assets cache-first with runtime caching of visited files.
    Bump CACHE_VERSION whenever index/assets/data change materially. */
-var CACHE_VERSION = "mahabharata-v1";
+var CACHE_VERSION = "mahabharata-v2";
 var CORE = ["./", "index.html", "assets/app.js", "assets/style.css", "data/ledger.js", "data/vol01.js", "icon.svg", "manifest.webmanifest"];
 
 self.addEventListener("install", function (event) {

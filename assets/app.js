@@ -314,6 +314,7 @@
     document.querySelectorAll(".view").forEach(function (view) {
       view.classList.toggle("is-visible", view.id === "view-" + name);
     });
+    if (name === "gita") ensureGita();
   }
   tabs.forEach(function (tab) {
     tab.addEventListener("click", function () { showView(tab.getAttribute("data-view")); });
@@ -424,6 +425,110 @@
   });
   document.getElementById("print-btn").addEventListener("click", function () { window.print(); });
 
+
+  /* ---------- Bhagavad Gita view (lazy-loaded data/gita.js) ---------- */
+  var gitaData = null;
+  var gitaPromise = null;
+  var gitaChapter = 1;
+  var gitaLang = "en";
+  var gitaPendingVerse = 0;
+  var gitaVersesEl = document.getElementById("gita-verses");
+  var gitaChapterSel = document.getElementById("gita-chapter");
+  var gitaProgressEl = document.getElementById("gita-progress");
+  var gitaCreditEl = document.getElementById("gita-credit");
+
+  function loadGita() {
+    if (gitaData) return Promise.resolve(gitaData);
+    if (gitaPromise) return gitaPromise;
+    gitaPromise = new Promise(function (resolve, reject) {
+      var sc = document.createElement("script");
+      sc.src = "data/gita.js";
+      sc.onload = function () {
+        gitaData = window.MB_GITA;
+        if (gitaData) resolve(gitaData);
+        else reject(new Error("Gita data missing"));
+      };
+      sc.onerror = function () { gitaPromise = null; reject(new Error("Could not load data/gita.js")); };
+      (document.head || document.documentElement).appendChild(sc);
+    });
+    return gitaPromise;
+  }
+  function ensureGita() {
+    return loadGita().then(function () { renderGitaChapter(); }).catch(showLoadError);
+  }
+  function renderGitaChapter() {
+    if (!gitaData || !gitaVersesEl) return;
+    var ch = gitaData.chapters[gitaChapter - 1];
+    if (!gitaChapterSel.children.length) {
+      gitaData.chapters.forEach(function (c) {
+        var opt = document.createElement("option");
+        opt.value = String(c.n);
+        opt.textContent = c.n + ". " + c.title.english;
+        gitaChapterSel.appendChild(opt);
+      });
+    }
+    gitaChapterSel.value = String(gitaChapter);
+    gitaProgressEl.textContent = "Chapter " + ch.n + " of 18 · " + ch.verses.length + " verses · " + ch.title.english;
+    var showTrans = document.getElementById("gita-trans").checked;
+    gitaVersesEl.innerHTML = "";
+    ch.verses.forEach(function (v) {
+      var art = document.createElement("article");
+      art.className = "gita-verse";
+      art.id = "gita-" + ch.n + "-" + v.n;
+      var head = el("div", "gita-vhead", ch.n + "." + v.n + (v.sp ? " · " + v.sp : ""));
+      var sa = el("p", "gita-sa", v.sa);
+      sa.setAttribute("lang", "sa");
+      art.appendChild(head);
+      art.appendChild(sa);
+      if (showTrans) {
+        var tr = el("p", "gita-tr", v.tr);
+        tr.setAttribute("lang", "sa-Latn");
+        art.appendChild(tr);
+      }
+      var tran = el("p", "gita-tran", v[gitaLang]);
+      tran.setAttribute("lang", gitaLang === "hi" ? "hi" : "en");
+      art.appendChild(tran);
+      gitaVersesEl.appendChild(art);
+    });
+    var prevBtnG = document.getElementById("gita-prev");
+    var nextBtnG = document.getElementById("gita-next");
+    if (prevBtnG) prevBtnG.disabled = gitaChapter <= 1;
+    if (nextBtnG) nextBtnG.disabled = gitaChapter >= 18;
+    if (gitaCreditEl && !gitaCreditEl.textContent) {
+      gitaCreditEl.textContent = "Text: " + gitaData.source;
+    }
+    if (gitaPendingVerse) {
+      var target = document.getElementById("gita-" + gitaChapter + "-" + gitaPendingVerse);
+      gitaPendingVerse = 0;
+      if (target && target.scrollIntoView) { try { target.scrollIntoView({ block: "start" }); } catch (e) {} }
+    }
+    try { window.history.replaceState(null, "", "#gita-" + gitaChapter); } catch (e) {}
+  }
+  function setGitaLang(lang) {
+    gitaLang = lang;
+    document.getElementById("gita-lang-en").setAttribute("aria-pressed", lang === "en" ? "true" : "false");
+    document.getElementById("gita-lang-hi").setAttribute("aria-pressed", lang === "hi" ? "true" : "false");
+    renderGitaChapter();
+  }
+  if (gitaChapterSel) {
+    gitaChapterSel.addEventListener("change", function () {
+      gitaChapter = parseInt(gitaChapterSel.value, 10) || 1;
+      renderGitaChapter();
+    });
+  }
+  var gitaLangEn = document.getElementById("gita-lang-en");
+  var gitaLangHi = document.getElementById("gita-lang-hi");
+  if (gitaLangEn) gitaLangEn.addEventListener("click", function () { setGitaLang("en"); });
+  if (gitaLangHi) gitaLangHi.addEventListener("click", function () { setGitaLang("hi"); });
+  var gitaTransBox = document.getElementById("gita-trans");
+  if (gitaTransBox) gitaTransBox.addEventListener("change", function () { renderGitaChapter(); });
+  var gitaPrev = document.getElementById("gita-prev");
+  var gitaNext = document.getElementById("gita-next");
+  if (gitaPrev) gitaPrev.addEventListener("click", function () { if (gitaChapter > 1) { gitaChapter--; renderGitaChapter(); } });
+  if (gitaNext) gitaNext.addEventListener("click", function () { if (gitaChapter < 18) { gitaChapter++; renderGitaChapter(); } });
+  var gitaToVol5 = document.getElementById("gita-to-vol5");
+  if (gitaToVol5) gitaToVol5.addEventListener("click", function () { goToPageNumber(1247); });
+
   /* ---------- init ---------- */
   var volumeSelect = document.getElementById("volume-select");
   if (volumeSelect) {
@@ -439,11 +544,19 @@
   try {
     var hashMatch = /^#p(\d+)$/.exec(window.location.hash || "");
     if (hashMatch) last = parseInt(hashMatch[1], 10);
+    var gitaHash = /^#gita-(\d+)(?:-(\d+))?$/.exec(window.location.hash || "");
+    if (gitaHash) {
+      gitaChapter = Math.max(1, Math.min(18, parseInt(gitaHash[1], 10) || 1));
+      gitaPendingVerse = parseInt(gitaHash[2] || "0", 10) || 0;
+    }
   } catch (e) {}
   var startVol = volIndexForPdfPage(last);
   if (startVol === -1) { startVol = 0; last = VOL_META[0].first; }
   updatePilotNote();
   setVolume(startVol, last).then(function () {
+    try {
+      if (/^#gita-/.test(window.location.hash || "")) showView("gita");
+    } catch (e) {}
     // Warm the neighbouring volume after first paint so switching feels instant.
     setTimeout(function () {
       var nv = volIdx + 1;

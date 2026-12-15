@@ -32,6 +32,22 @@ chk(all.length === 3723, 'total pages ' + all.length + ' expected 3723');
 for (const c of ledger.characters) for (const n of c.on) chk(n >= 1 && n <= 3723, 'character ' + c.name + ' on out ' + n);
 for (const c of ledger.places) for (const n of c.on) chk(n >= 1 && n <= 3723, 'place ' + c.name + ' on out ' + n);
 for (const c of ledger.timeline) for (const n of c.on) chk(n >= 1 && n <= 3723, 'timeline ' + c.label + ' on out ' + n);
+const gita = loadAs('data/gita.js', 'MB_GITA');
+chk(!!gita, 'gita data missing');
+if (gita) {
+  chk(gita.chapters.length === 18, 'gita chapters ' + gita.chapters.length);
+  let gv = 0;
+  const deva = /[\u0900-\u097F]/;
+  for (const c of gita.chapters) for (const v of c.verses) {
+    gv++;
+    chk(!!v.sa && deva.test(v.sa), 'gita sa missing devanagari ' + c.n + '.' + v.n);
+    chk(!!v.tr && !!v.en, 'gita tr/en empty ' + c.n + '.' + v.n);
+    chk(!!v.hi && deva.test(v.hi), 'gita hi missing devanagari ' + c.n + '.' + v.n);
+    chk(v.sa.indexOf('\uFFFD') === -1 && v.en.indexOf('\uFFFD') === -1, 'gita replacement char ' + c.n + '.' + v.n);
+  }
+  chk(gv === 700, 'gita verses ' + gv + ' expected 700');
+  console.log('gita verses', gv);
+}
 chk(ledger.mainLine.length === 13 && ledger.mainLine[0] === 'Soma' && ledger.mainLine[12] === 'Janamejaya', 'mainLine broken');
 const maxW = Math.max.apply(null, vols.map(function (v) { return Math.max.apply(null, v.pages.map(function (p) { return (p.summary || '').split(/\s+/).filter(Boolean).length; })); }));
 console.log('total unique pages', all.length, 'maxWords', maxW);

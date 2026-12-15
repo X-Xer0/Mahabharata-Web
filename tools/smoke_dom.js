@@ -44,12 +44,12 @@ function makeHarness(storage, hash) {
     'jump-input','bookmark-btn','progress-text','progress-fill','pilot-note','volume-select',
     'search-input','search-results','jump-form','font-down','font-up','theme-toggle','print-btn',
     'contents-list','contents-intro','people-list','people-filter','places-list','timeline-list',
-    'family-note','family-list'];
+    'family-note','family-list','gita-verses','gita-chapter','gita-progress','gita-credit','gita-lang-en','gita-lang-hi','gita-trans','gita-prev','gita-next','gita-to-vol5','view-gita'];
   for (const id of ids) { const e = new El(id.includes('btn') || id.includes('toggle') ? 'button' : 'div'); e.id = id; byId[id] = e; }
   byId['volume-select'].value = '0';
   byId['storage-note'].hidden = true;
   const views = [], tabs = [];
-  for (const v of ['read','contents','people','places','timeline','family']) {
+  for (const v of ['read','contents','people','places','timeline','family','gita']) {
     const s = new El('section'); s.id = 'view-' + v; s.className = 'view' + (v === 'read' ? ' is-visible' : ''); byId['view-' + v] = s; views.push(s);
     const b = new El('button'); b.setAttribute('data-view', v); b.className = 'tab'; tabs.push(b);
   }
@@ -58,7 +58,11 @@ function makeHarness(storage, hash) {
   const document = {
     documentElement, head,
     _listeners: {},
-    getElementById: id => byId[id] || null,
+    getElementById: id => {
+      if (byId[id]) return byId[id];
+      for (const v of views) { const hit = v.descendants().find(e => e.id === id); if (hit) return hit; }
+      return null;
+    },
     createElement: t => new El(t),
     querySelectorAll: sel => sel === '.tab' ? tabs : sel === '.view' ? views : [],
     addEventListener(t, f) { (this._listeners[t] = this._listeners[t] || []).push(f); },
@@ -130,6 +134,30 @@ const chk = (c, msg) => { if (!c) fails.push(msg); };
   h.byId['search-input'].dispatch('input');
   await new Promise(r => setTimeout(r, 400)); await flush();
   chk(h.byId['search-results'].hidden === false && h.byId['search-results'].children.length > 0, 'search: no hits loaded across volumes');
+  // Bhagavad Gita view: lazy load, Devanagari rendering, EN/HI toggle, chapter switch
+  h.byId['gita-trans'].checked = true;
+  const gitaTab = h.document.querySelectorAll('.tab').find(t => t.getAttribute('data-view') === 'gita');
+  chk(!!gitaTab, 'gita tab missing');
+  if (gitaTab) gitaTab.dispatch('click');
+  await flush();
+  const gv = h.byId['gita-verses'];
+  chk(gv.children.length === 47, 'gita ch1 verses rendered = ' + gv.children.length);
+  const sa0 = gv.querySelectorAll('.gita-sa')[0];
+  chk(!!sa0 && /[\u0900-\u097F]/.test(sa0.textContent), 'gita sa devanagari missing');
+  chk(!!sa0 && sa0.getAttribute('lang') === 'sa', 'gita sa lang attr wrong');
+  chk(h.byId['gita-chapter'].children.length === 18, 'gita chapter options = ' + h.byId['gita-chapter'].children.length);
+  h.byId['gita-lang-hi'].dispatch('click'); await flush();
+  const hi0 = gv.querySelectorAll('.gita-tran')[0];
+  chk(!!hi0 && hi0.getAttribute('lang') === 'hi' && /[\u0900-\u097F]/.test(hi0.textContent), 'gita hindi toggle failed');
+  h.byId['gita-lang-en'].dispatch('click'); await flush();
+  h.byId['gita-chapter'].value = '18';
+  h.byId['gita-chapter'].dispatch('change'); await flush();
+  chk(gv.children.length === 78, 'gita ch18 verses = ' + gv.children.length);
+  // Gita deep-link init (#gita-2-47)
+  let hg = makeHarness(mem(), '#gita-2-47');
+  await flush();
+  chk(String(hg.byId['gita-chapter'].value) === '2', 'gita hash: chapter = ' + hg.byId['gita-chapter'].value);
+  chk(hg.byId['view-gita'].classList.contains('is-visible'), 'gita hash: view not opened');
   // Bookmark toggles
   h.byId['bookmark-btn'].dispatch('click'); await flush();
   chk(h.byId['bookmark-btn'].getAttribute('aria-pressed') === 'true', 'bookmark: not pressed');
@@ -154,5 +182,5 @@ const chk = (c, msg) => { if (!c) fails.push(msg); };
   chk(h2.byId['page-summary'].textContent.length > 0, 'throwing storage: summary missing');
 
   if (fails.length) { console.log('DOM SMOKE FAILED'); fails.forEach(f => console.log(' -', f)); process.exit(1); }
-  console.log('DOM SMOKE PASSED (init, lazy vol10 jump, cross-volume prev/arrow, lazy all-volume search, hash deep-link, bookmark, throwing-storage)');
+  console.log('DOM SMOKE PASSED (init, lazy vol10 jump, cross-volume prev/arrow, lazy all-volume search, gita EN/HI + chapters + deep-link, bookmark, throwing-storage)');
 })().catch(e => { console.log('DOM SMOKE FAILED', e); process.exit(1); });

@@ -20,3 +20,16 @@ repository and it will be taken down promptly.
 
 The reader software (index.html, assets/, sw.js, tools/, workflows) is
 released under the MIT License — see LICENSE.
+
+Bhagavad Gita section (data/gita.js)
+-----------------------------------
+The Sanskrit text is the traditional Bhagavad Gita (public domain).
+The Devanagari, IAST transliteration, English and Hindi translations in
+data/gita.js are compiled in deepakrakshit/bhagavad-gita-dataset (MIT
+License, Copyright (c) 2026 Deepak Rakshit; pinned commit 414ab5f),
+used under that license with attribution here and in the app. The
+Sanskrit readings were cross-checked verse-by-verse against the
+independent vedicscriptures/bhagavad-gita-data dataset (used for
+verification only; the Sanskrit is the common traditional text).
+In the printed translation on this site the Gita is Section 63 of
+Volume 5 (PDF pages 1247-1279).
