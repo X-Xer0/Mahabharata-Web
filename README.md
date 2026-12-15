@@ -26,6 +26,14 @@ beside an English or Hindi translation for every one of its 700 verses
 (18 chapters) — see `NOTICE` for dataset attribution. Deep links such
 as `#gita-2-47` open a specific verse.
 
+Extras for reading: a **♪ Tanpura** toggle weaves a soft, synthesised
+tanpura drone (Web Audio, no audio files) under your reading at
+near-zero volume, automatically ducking while the Gita is narrated.
+In the Gita view, **Listen** (per verse) and **Play chapter** narrate
+the Sanskrit aloud with your device's Hindi voice — the closest free
+Sanskrit pronunciation available on-device, with the current verse
+highlighted as it plays.
+
 Controls: volume switcher (Volumes 1–10), Previous/Next (arrow keys
 too), go-to-PDF-page, full-text search, bookmarks and reading progress
 (kept in your browser), text size, parchment / evening-lamp themes, and

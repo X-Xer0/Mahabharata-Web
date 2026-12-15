@@ -61,6 +61,7 @@
         <button type="button" id="font-down" class="tool-btn" aria-label="Decrease text size">A−</button>
         <button type="button" id="font-up" class="tool-btn" aria-label="Increase text size">A+</button>
         <button type="button" id="theme-toggle" class="tool-btn" aria-pressed="false">Evening lamp</button>
+        <button type="button" id="ambient-btn" class="tool-btn" aria-pressed="false" aria-label="Toggle ambient tanpura music">♪ Tanpura</button>
         <button type="button" id="print-btn" class="tool-btn">Print page</button>
       </div>
     </div>
@@ -152,6 +153,11 @@
         <button type="button" id="gita-lang-hi" class="tool-btn" aria-pressed="false" lang="hi">हिन्दी</button>
       </div>
       <label class="gita-trans-toggle"><input type="checkbox" id="gita-trans" checked> Transliteration</label>
+    </div>
+    <div class="gita-narrate-row no-print">
+      <button type="button" id="gita-narrate" class="tool-btn">Play chapter</button>
+      <button type="button" id="gita-narrate-stop" class="tool-btn" hidden>Stop</button>
+      <span id="gita-voice-note" class="gita-voice-note"></span>
     </div>
     <p class="gita-progress" id="gita-progress"></p>
     <div id="gita-verses" aria-live="polite"><p class="gita-loading">Open this view to load the Gita text…</p></div>

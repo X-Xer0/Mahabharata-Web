@@ -333,3 +333,9 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 .gita-chapter-nav { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .8rem; margin-top: 1.3rem; }
 .gita-credit { font-size: .82rem; color: var(--muted); line-height: 1.6; margin-top: 1.6rem; }
 .gita-loading { color: var(--muted); font-style: italic; text-align: center; padding: 2rem 0; }
+
+/* Gita narration + ambient toggle */
+.gita-narrate-row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: .9rem; }
+.gita-voice-note { color: var(--muted); font-style: italic; font-size: .9rem; }
+.gita-verse.is-narrating { outline: 2px solid var(--gold); outline-offset: -2px; border-radius: var(--radius); }
+.gita-listen { float: right; font-size: .82rem; padding: .25rem .6rem; }

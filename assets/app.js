@@ -314,7 +314,7 @@
     document.querySelectorAll(".view").forEach(function (view) {
       view.classList.toggle("is-visible", view.id === "view-" + name);
     });
-    if (name === "gita") ensureGita();
+    if (name === "gita") { ensureGita(); updateVoiceNote(); } else stopNarration();
   }
   tabs.forEach(function (tab) {
     tab.addEventListener("click", function () { showView(tab.getAttribute("data-view")); });
@@ -426,6 +426,239 @@
   document.getElementById("print-btn").addEventListener("click", function () { window.print(); });
 
 
+  /* ---------- ambient tanpura (synthesised live, no audio files) ---------- */
+  var ambientCtx = null;
+  var ambientMaster = null;
+  var ambientPadNodes = [];
+  var ambientTimer = null;
+  var ambientOn = false;
+  var ambientDucked = false;
+  var ambientNextTime = 0;
+  var ambientBeat = 0;
+  var AMBIENT_PATTERN = [207.65, 138.59, 138.59, 277.18]; // Pa, Sa, Sa, Sa' (C# tonic)
+  function ambientPluck(freq, when, vol) {
+    var ctx = ambientCtx;
+    var sr = ctx.sampleRate;
+    var dur = 2.8;
+    var len = Math.floor(sr * dur);
+    var buf = ctx.createBuffer(1, len, sr);
+    var d = buf.getChannelData(0);
+    var N = Math.max(2, Math.round(sr / freq));
+    var i;
+    for (i = 0; i < N; i++) d[i] = Math.random() * 2 - 1;
+    for (i = N; i < len; i++) d[i] = 0.996 * 0.5 * (d[i - N] + d[i - N + 1]);
+    var src = ctx.createBufferSource();
+    src.buffer = buf;
+    var filt = ctx.createBiquadFilter();
+    filt.type = "lowpass";
+    filt.frequency.value = 1400;
+    var g = ctx.createGain();
+    g.gain.value = vol;
+    src.connect(filt); filt.connect(g); g.connect(ambientMaster);
+    src.start(when);
+  }
+  function ambientSchedule() {
+    if (!ambientOn || !ambientCtx) return;
+    while (ambientNextTime < ambientCtx.currentTime + 0.9) {
+      ambientPluck(AMBIENT_PATTERN[ambientBeat % AMBIENT_PATTERN.length], ambientNextTime, 0.5);
+      ambientBeat++;
+      ambientNextTime += (ambientBeat % AMBIENT_PATTERN.length === 0) ? 1.5 : 0.88;
+    }
+  }
+  function startAmbient() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    if (!ambientCtx) ambientCtx = new AC();
+    if (ambientCtx.resume) ambientCtx.resume();
+    ambientMaster = ambientCtx.createGain();
+    ambientMaster.gain.value = 0;
+    ambientMaster.connect(ambientCtx.destination);
+    var padFilter = ambientCtx.createBiquadFilter();
+    padFilter.type = "lowpass"; padFilter.frequency.value = 380;
+    padFilter.connect(ambientMaster);
+    [138.59, 207.65].forEach(function (f, i) {
+      var osc = ambientCtx.createOscillator();
+      osc.type = "sine"; osc.frequency.value = f; osc.detune.value = i ? 3 : -2;
+      var g = ambientCtx.createGain(); g.gain.value = i ? 0.008 : 0.014;
+      osc.connect(g); g.connect(padFilter); osc.start();
+      ambientPadNodes.push(osc);
+    });
+    var lfo = ambientCtx.createOscillator();
+    lfo.type = "sine"; lfo.frequency.value = 0.07;
+    var lfoGain = ambientCtx.createGain(); lfoGain.gain.value = 70;
+    lfo.connect(lfoGain); lfoGain.connect(padFilter.frequency); lfo.start();
+    ambientPadNodes.push(lfo);
+    ambientMaster.gain.setValueAtTime(0, ambientCtx.currentTime);
+    ambientMaster.gain.linearRampToValueAtTime(ambientDucked ? 0.14 : 0.38, ambientCtx.currentTime + 1.6);
+    ambientBeat = 0;
+    ambientNextTime = ambientCtx.currentTime + 0.1;
+    ambientTimer = setInterval(ambientSchedule, 220);
+    ambientSchedule();
+    return true;
+  }
+  function stopAmbient() {
+    if (ambientTimer) { clearInterval(ambientTimer); ambientTimer = null; }
+    if (ambientCtx && ambientMaster) {
+      var t = ambientCtx.currentTime;
+      ambientMaster.gain.setValueAtTime(ambientMaster.gain.value, t);
+      ambientMaster.gain.linearRampToValueAtTime(0, t + 0.8);
+      var nodes = ambientPadNodes.slice();
+      setTimeout(function () { nodes.forEach(function (o) { try { o.stop(); } catch (e) {} }); }, 900);
+    }
+    ambientPadNodes = [];
+  }
+  function setAmbientDucked(duck) {
+    ambientDucked = duck;
+    if (ambientOn && ambientCtx && ambientMaster) {
+      ambientMaster.gain.setTargetAtTime(duck ? 0.13 : 0.38, ambientCtx.currentTime, 0.4);
+    }
+  }
+  var ambientBtn = document.getElementById("ambient-btn");
+  if (ambientBtn) {
+    ambientBtn.addEventListener("click", function () {
+      ambientOn = !ambientOn;
+      ambientBtn.setAttribute("aria-pressed", ambientOn ? "true" : "false");
+      if (ambientOn) { if (!startAmbient()) { ambientOn = false; ambientBtn.setAttribute("aria-pressed", "false"); } }
+      else stopAmbient();
+    });
+  }
+
+  /* ---------- Gita narration (on-device Hindi voice, free) ---------- */
+  var narrState = { active: false, paused: false, mode: null, token: 0, idx: 0, el: null, keepAlive: null };
+  var narrationVoice = null;
+  function narrationSupported() {
+    return typeof window !== "undefined" && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+  }
+  function pickNarrationVoice() {
+    if (!narrationSupported()) return null;
+    var voices = window.speechSynthesis.getVoices() || [];
+    var best = null, bestScore = -1;
+    voices.forEach(function (v) {
+      var lang = (v.lang || "").toLowerCase();
+      var name = (v.name || "").toLowerCase();
+      var score = 0;
+      if (lang.indexOf("hi") === 0) score += 100;
+      if (name.indexOf("hindi") > -1 || name.indexOf("\u0939\u093f\u0928\u094d\u0926\u0940") > -1) score += 40;
+      if (name.indexOf("google") > -1) score += 10;
+      if (v.localService) score += 5;
+      if (lang.indexOf("en-in") === 0) score += 15;
+      if (score > bestScore) { bestScore = score; best = v; }
+    });
+    narrationVoice = best && bestScore > 0 ? best : null;
+    return narrationVoice;
+  }
+  function updateVoiceNote() {
+    var note = document.getElementById("gita-voice-note");
+    if (!note) return;
+    if (!narrationSupported()) {
+      note.textContent = "Narration needs a browser with speech synthesis (recent Chrome, Edge, Firefox or Safari).";
+      return;
+    }
+    var v = pickNarrationVoice();
+    note.textContent = v ? ("Narrated by your device's Hindi voice (" + v.name + ")") : "Narrated by your device's default voice — install a Hindi (hi-IN) voice for closer Sanskrit pronunciation.";
+  }
+  if (narrationSupported() && window.speechSynthesis.addEventListener) {
+    window.speechSynthesis.addEventListener("voiceschanged", function () { narrationVoice = null; updateVoiceNote(); });
+  }
+  function cleanForSpeech(sa) {
+    return sa.replace(/[\u0964\u0965]/g, ", ").replace(/\s+/g, " ").replace(/,\s*,/g, ",").trim();
+  }
+  function highlightVerse(c, n, scroll) {
+    if (narrState.el) narrState.el.classList.remove("is-narrating");
+    var art = document.getElementById("gita-" + c + "-" + n);
+    narrState.el = art;
+    if (art) {
+      art.classList.add("is-narrating");
+      if (scroll && art.scrollIntoView) { try { art.scrollIntoView({ block: "center" }); } catch (e) {} }
+    }
+    return art;
+  }
+  function updateNarrateButtons() {
+    var playBtn = document.getElementById("gita-narrate");
+    var stopBtn = document.getElementById("gita-narrate-stop");
+    if (playBtn) playBtn.textContent = !narrState.active ? "Play chapter" : (narrState.paused ? "Resume" : "Pause");
+    if (stopBtn) stopBtn.hidden = !narrState.active;
+  }
+  function stopNarration() {
+    narrState.token++;
+    narrState.active = false;
+    narrState.paused = false;
+    narrState.mode = null;
+    if (narrationSupported()) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+    if (narrState.keepAlive) { clearInterval(narrState.keepAlive); narrState.keepAlive = null; }
+    if (narrState.el) { narrState.el.classList.remove("is-narrating"); narrState.el = null; }
+    setAmbientDucked(false);
+    updateNarrateButtons();
+  }
+  function startKeepAlive() {
+    if (narrState.keepAlive) clearInterval(narrState.keepAlive);
+    narrState.keepAlive = setInterval(function () {
+      if (narrState.active && !narrState.paused && narrationSupported()) {
+        try { window.speechSynthesis.resume(); } catch (e) {}
+      }
+    }, 8000);
+  }
+  function speakVerse(ch, v, onDone) {
+    var u = new window.SpeechSynthesisUtterance(cleanForSpeech(v.sa));
+    var voice = pickNarrationVoice();
+    if (voice) { u.voice = voice; u.lang = voice.lang; } else { u.lang = "hi-IN"; }
+    u.rate = 0.92;
+    u.pitch = 1;
+    var token = narrState.token;
+    u.onend = function () { if (token === narrState.token && onDone) onDone(); };
+    u.onerror = function () { if (token === narrState.token && onDone) onDone(); };
+    window.speechSynthesis.speak(u);
+  }
+  function advanceChapterNarration(idx) {
+    var ch = gitaData.chapters[gitaChapter - 1];
+    if (idx >= ch.verses.length) { stopNarration(); return; }
+    narrState.idx = idx;
+    highlightVerse(ch.n, ch.verses[idx].n, true);
+    var token = narrState.token;
+    speakVerse(ch, ch.verses[idx], function () {
+      if (token === narrState.token && narrState.mode === "chapter" && narrState.active) advanceChapterNarration(idx + 1);
+    });
+    updateNarrateButtons();
+  }
+  function playSingleVerse(c, n) {
+    if (!narrationSupported() || !gitaData) { updateVoiceNote(); return; }
+    stopNarration();
+    var ch = gitaData.chapters[c - 1];
+    var v = null;
+    ch.verses.forEach(function (x) { if (x.n === n) v = x; });
+    if (!v) return;
+    narrState.active = true; narrState.mode = "verse"; narrState.paused = false;
+    setAmbientDucked(true);
+    startKeepAlive();
+    highlightVerse(c, n, false);
+    speakVerse(ch, v, function () { stopNarration(); });
+    updateNarrateButtons();
+  }
+  function toggleChapterNarration() {
+    if (!narrationSupported() || !gitaData) { updateVoiceNote(); return; }
+    updateVoiceNote();
+    if (!narrState.active || narrState.mode !== "chapter") {
+      stopNarration();
+      narrState.active = true; narrState.mode = "chapter"; narrState.paused = false;
+      setAmbientDucked(true);
+      startKeepAlive();
+      advanceChapterNarration(0);
+      return;
+    }
+    if (!narrState.paused) {
+      narrState.paused = true;
+      try { window.speechSynthesis.pause(); } catch (e) {}
+    } else {
+      narrState.paused = false;
+      try { window.speechSynthesis.resume(); } catch (e) {}
+    }
+    updateNarrateButtons();
+  }
+  var gitaNarrateBtn = document.getElementById("gita-narrate");
+  if (gitaNarrateBtn) gitaNarrateBtn.addEventListener("click", toggleChapterNarration);
+  var gitaNarrateStop = document.getElementById("gita-narrate-stop");
+  if (gitaNarrateStop) gitaNarrateStop.addEventListener("click", function () { stopNarration(); });
+
   /* ---------- Bhagavad Gita view (lazy-loaded data/gita.js) ---------- */
   var gitaData = null;
   var gitaPromise = null;
@@ -458,6 +691,7 @@
   }
   function renderGitaChapter() {
     if (!gitaData || !gitaVersesEl) return;
+    stopNarration();
     var ch = gitaData.chapters[gitaChapter - 1];
     if (!gitaChapterSel.children.length) {
       gitaData.chapters.forEach(function (c) {
@@ -475,7 +709,14 @@
       var art = document.createElement("article");
       art.className = "gita-verse";
       art.id = "gita-" + ch.n + "-" + v.n;
-      var head = el("div", "gita-vhead", ch.n + "." + v.n + (v.sp ? " · " + v.sp : ""));
+      var head = el("div", "gita-vhead", ch.n + "." + v.n + (v.sp ? " \u00b7 " + v.sp : ""));
+      var listenBtn = el("button", "tool-btn gita-listen", "Listen");
+      listenBtn.type = "button";
+      listenBtn.setAttribute("aria-label", "Listen to verse " + ch.n + "." + v.n + " in Sanskrit");
+      (function (verseN) {
+        listenBtn.addEventListener("click", function () { playSingleVerse(ch.n, verseN); });
+      })(v.n);
+      head.appendChild(listenBtn);
       var sa = el("p", "gita-sa", v.sa);
       sa.setAttribute("lang", "sa");
       art.appendChild(head);

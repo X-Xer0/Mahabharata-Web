@@ -44,7 +44,7 @@ function makeHarness(storage, hash) {
     'jump-input','bookmark-btn','progress-text','progress-fill','pilot-note','volume-select',
     'search-input','search-results','jump-form','font-down','font-up','theme-toggle','print-btn',
     'contents-list','contents-intro','people-list','people-filter','places-list','timeline-list',
-    'family-note','family-list','gita-verses','gita-chapter','gita-progress','gita-credit','gita-lang-en','gita-lang-hi','gita-trans','gita-prev','gita-next','gita-to-vol5','view-gita'];
+    'family-note','family-list','gita-verses','gita-chapter','gita-progress','gita-credit','gita-lang-en','gita-lang-hi','gita-trans','gita-prev','gita-next','gita-to-vol5','view-gita','ambient-btn','gita-narrate','gita-narrate-stop','gita-voice-note'];
   for (const id of ids) { const e = new El(id.includes('btn') || id.includes('toggle') ? 'button' : 'div'); e.id = id; byId[id] = e; }
   byId['volume-select'].value = '0';
   byId['storage-note'].hidden = true;
@@ -67,13 +67,41 @@ function makeHarness(storage, hash) {
     querySelectorAll: sel => sel === '.tab' ? tabs : sel === '.view' ? views : [],
     addEventListener(t, f) { (this._listeners[t] = this._listeners[t] || []).push(f); },
   };
+  const spoken = [];
+  const fakeSpeech = {
+    _cancelled: 0, _paused: false,
+    getVoices: () => [
+      { name: 'Microsoft Neerja', lang: 'en-IN', localService: true },
+      { name: 'Google \u0939\u093f\u0928\u094d\u0926\u0940', lang: 'hi-IN', localService: false },
+    ],
+    speak: function (u) { spoken.push(u); setTimeout(() => { if (u.onend) u.onend(); }, 0); },
+    cancel: function () { fakeSpeech._cancelled++; },
+    pause: function () { fakeSpeech._paused = true; },
+    resume: function () { fakeSpeech._paused = false; },
+    addEventListener: function () {},
+  };
+  function FakeUtterance(text) { this.text = text; }
+  function fakeParam(v) { return { value: v, setValueAtTime(v2) { this.value = v2; }, linearRampToValueAtTime(v2) { this.value = v2; }, setTargetAtTime(v2) { this.value = v2; } }; }
+  function FakeAudioContext() {
+    this.currentTime = 0; this.sampleRate = 44100; this.state = 'running'; this.destination = {};
+  }
+  FakeAudioContext.prototype.resume = function () { return Promise.resolve(); };
+  FakeAudioContext.prototype.createGain = function () { return { gain: fakeParam(1), connect() {} }; };
+  FakeAudioContext.prototype.createBiquadFilter = function () { return { type: '', frequency: fakeParam(0), connect() {} }; };
+  FakeAudioContext.prototype.createDelay = function () { return { delayTime: fakeParam(0), connect() {} }; };
+  FakeAudioContext.prototype.createOscillator = function () { return { type: '', frequency: fakeParam(440), detune: fakeParam(0), connect() {}, start() {}, stop() {} }; };
+  FakeAudioContext.prototype.createBuffer = function (ch, len) { return { getChannelData: () => new Float32Array(len) }; };
+  FakeAudioContext.prototype.createBufferSource = function () { return { buffer: null, connect() {}, start() {}, stop() {} }; };
   const window = {
     localStorage: storage, document,
     location: { hash: hash || '', protocol: 'https:' },
     history: { replaceState() {} },
     console: console,
+    speechSynthesis: fakeSpeech,
+    SpeechSynthesisUtterance: FakeUtterance,
+    AudioContext: FakeAudioContext,
   };
-  const ctx = vm.createContext({ window, document, console, setTimeout, clearTimeout, Promise });
+  const ctx = vm.createContext({ window, document, console, setTimeout, clearTimeout, setInterval, clearInterval, Promise, speechSynthesis: fakeSpeech, SpeechSynthesisUtterance: FakeUtterance, AudioContext: FakeAudioContext });
   ctx.window = window; ctx.document = document;
   // Dynamic <script> injection (lazy volume loading): execute the real file, then fire onload.
   head.appendChild = function (child) {
@@ -89,7 +117,7 @@ function makeHarness(storage, hash) {
     vm.runInContext(fs.readFileSync(path.join(base, f), 'utf8'), ctx, { filename: f });
   }
   vm.runInContext(fs.readFileSync(path.join(base, 'assets/app.js'), 'utf8'), ctx, { filename: 'assets/app.js' });
-  return { byId, document, window };
+  return { byId, document, window, spoken, fakeSpeech };
 }
 
 const mem = () => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)) }; };
@@ -158,6 +186,28 @@ const chk = (c, msg) => { if (!c) fails.push(msg); };
   await flush();
   chk(String(hg.byId['gita-chapter'].value) === '2', 'gita hash: chapter = ' + hg.byId['gita-chapter'].value);
   chk(hg.byId['view-gita'].classList.contains('is-visible'), 'gita hash: view not opened');
+  // Ambient tanpura toggle (fake WebAudio)
+  h.byId['ambient-btn'].dispatch('click'); await flush();
+  chk(h.byId['ambient-btn'].getAttribute('aria-pressed') === 'true', 'ambient: not on after toggle');
+  h.byId['ambient-btn'].dispatch('click'); await flush();
+  chk(h.byId['ambient-btn'].getAttribute('aria-pressed') === 'false', 'ambient: not off after second toggle');
+  // Gita narration: single verse listen picks the Hindi voice; chapter play chains
+  const listen0 = gv.querySelectorAll('.gita-listen')[0];
+  chk(!!listen0, 'gita listen button missing');
+  const spokenBefore = h.spoken.length;
+  if (listen0) listen0.dispatch('click');
+  await flush();
+  chk(h.spoken.length > spokenBefore, 'narration: single verse not spoken');
+  chk(h.spoken.length > spokenBefore && /[\u0900-\u097F]/.test(h.spoken[spokenBefore].text), 'narration: spoken text not devanagari');
+  chk(h.spoken.length > spokenBefore && h.spoken[spokenBefore].voice && h.spoken[spokenBefore].voice.lang.indexOf('hi') === 0, 'narration: hindi voice not picked');
+  const beforeChapter = h.spoken.length;
+  h.byId['gita-narrate'].dispatch('click');
+  await flush();
+  chk(h.byId['gita-narrate-stop'].hidden === false, 'narration: stop button not shown while playing');
+  await new Promise(r => setTimeout(r, 350)); await flush();
+  chk(h.spoken.length > beforeChapter + 3, 'narration: chapter chain did not advance (' + h.spoken.length + ' vs ' + beforeChapter + ')');
+  h.byId['gita-narrate-stop'].dispatch('click'); await flush();
+  chk(h.fakeSpeech._cancelled >= 1, 'narration: stop did not cancel speech');
   // Bookmark toggles
   h.byId['bookmark-btn'].dispatch('click'); await flush();
   chk(h.byId['bookmark-btn'].getAttribute('aria-pressed') === 'true', 'bookmark: not pressed');
