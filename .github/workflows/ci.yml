@@ -21,5 +21,5 @@ jobs:
           for f in data/*.js assets/*.js sw.js tools/*.js; do node --check "$f"; done
       - name: Data smoke (all 3723 pages, ledger integrity)
         run: node tools/smoke.js
-      - name: DOM smoke (real app.js: init, navigation, lazy volumes, bookmark, storage warning)
+      - name: "DOM smoke (init, navigation, lazy volumes, bookmark, storage warning)"
         run: node tools/smoke_dom.js
