@@ -1,92 +1,81 @@
-# The Mahabharata — One Page at a Time
+<p align="center">
+  <img src="icon.svg" width="96" alt="Mahabharata-Web logo">
+</p>
 
-**Live site:** https://x-xer0.github.io/mahabharata-reader/
+<h1 align="center">Mahabharata-Web</h1>
 
-A calm, book-like web reader with **one paragraph summary for every one of
-the 3723 PDF pages** of Bibek Debroy's Mahabharata translation (Penguin
-Books; text based on the Bhandarkar critical edition), plus a public
-continuity ledger of people, places and timeline grown page by page as
-the summaries were written.
+<p align="center">A web reader with a one-paragraph summary for every page of Bibek Debroy's Mahabharata translation.</p>
 
-## Read it
+<p align="center"><a href="https://x-xer0.github.io/Mahabharata-Web/"><strong>Open the live site</strong></a></p>
 
-Just open the live site above — no account, no tracking, works offline
-after the first visit (service worker), and installs like an app via
-"Add to Home screen" where supported. Deep links work too:
-`…/mahabharata-reader/#p3723` opens the final page.
+---
 
-Everything also works straight from disk: open `index.html` in any
-browser (no server, no build step). Volumes 2–10 load lazily on demand,
-so the first paint is fast; switching volumes, jumping, and searching
-across all 3723 pages load what they need automatically.
+[Quick start](#quick-start) · [Reading](#reading) · [Project layout](#project-layout) · [License](#license)
 
-Special section: the **Bhagavad Gita** tab reads the Song Celestial in
-the original Sanskrit (Devanagari, with optional IAST transliteration)
-beside an English or Hindi translation for every one of its 700 verses
-(18 chapters) — see `NOTICE` for dataset attribution. Deep links such
-as `#gita-2-47` open a specific verse.
+---
 
-Extras for reading: a **♪ Tanpura** toggle weaves a soft, synthesised
-tanpura drone (Web Audio, no audio files) under your reading at
-near-zero volume, automatically ducking while the Gita is narrated.
-In the Gita view, **Listen** (per verse) and **Play chapter** narrate
-the Sanskrit aloud with your device's Hindi voice — the closest free
-Sanskrit pronunciation available on-device, with the current verse
-highlighted as it plays.
+This site presents all 3,723 PDF pages of Bibek Debroy's Mahabharata
+translation (Penguin Books, based on the Bhandarkar critical edition), one
+summary paragraph per page. Alongside the summaries it keeps a public ledger
+of people, places, and timeline entries traced page by page, plus a Bhagavad
+Gita section. It is for private study and reading, with no account and no
+tracking.
 
-Controls: volume switcher (Volumes 1–10), Previous/Next (arrow keys
-too), go-to-PDF-page, full-text search, bookmarks and reading progress
-(kept in your browser), text size, parchment / evening-lamp themes, and
-print of the current page only.
+## Quick start
 
-## Coverage
-
-| Volume | PDF pages | Contents |
-|---|---|---|
-| 1 | 1–276 | Sections 1–15 (story ends 226) |
-| 2 | 277–551 | Sections 16–32 |
-| 3 | 552–882 | Sections 33–44 |
-| 4 | 883–1185 | Sections 45–59 |
-| 5 | 1186–1496 | Sections 60–66 (incl. Bhagavad Gita, Bhishma-vadha) |
-| 6 | 1497–1767 | Sections 67–72 |
-| 7 | 1768–2253 | Sections 73–77 (war ends) |
-| 8 | 2254–2988 | Sections 78–86 (part) |
-| 9 | 2989–3356 | Sections 86–87 (part) |
-| 10 | 3357–3723 | Sections 87–95 (to Svargarohana, the end) |
-
-Each volume is followed by its preview, acknowledgements, endnotes and
-imprint, so the count is exactly the PDF's 3723 pages. The ledger holds
-483 people, 186 places and 347 timeline entries (see the People /
-Places / Timeline views), with the 13-name main line
-Soma … Janamejaya traced on PDF pages 14–15.
-
-## How it was made
-
-One summary paragraph per PDF page, page-bound: every capitalised name
-and every number in a summary appears on that source page (checked by
-script per 25-page chunk), plain modern English in source order, PDF
-spellings kept exactly (Droupadi, not Draupadi), image pages described
-from the rendered page without naming uncaptioned figures. See
-`NOTICE` for attribution and rights.
-
-## Development
-
-No build step, no dependencies — plain HTML/CSS/JS (`index.html`,
-`assets/`, `data/`). Node is only needed for the checks:
+There is no build step: the reader is plain HTML, CSS, and JavaScript. Serve
+the folder with any static server and open it in a browser:
 
 ```bash
-for f in data/*.js assets/*.js sw.js tools/*.js; do node --check "$f"; done
-node tools/smoke.js       # data integrity: 3723 pages, ledger refs, main line
-node tools/smoke_dom.js   # real app.js in a fake DOM: navigation, lazy volumes, search, storage failure
+python3 -m http.server 8000
 ```
 
-CI (`.github/workflows/ci.yml`) runs the same checks on every push, and
-`.github/workflows/pages.yml` deploys the site to GitHub Pages on every
-push to `main`. To update content: edit/add a `data/volNN.js`, bump
-`CACHE_VERSION` in `sw.js`, push.
+Then open http://localhost:8000. A local server is needed because the later
+volumes and the Gita data are loaded on demand; the service worker also only
+runs over http, and it is what lets the site work offline after the first
+visit and install like an app where supported.
+
+To check the data files, with Node.js installed:
+
+```bash
+node tools/smoke.js
+node tools/smoke_dom.js
+```
+
+## Reading
+
+- One summary paragraph for each of the 3,723 pages, across [data](data)
+  volumes 1 to 10, with volume switching, previous/next, arrow keys, and
+  go-to-page controls
+- Full-text search across all pages, plus bookmarks and reading progress
+  kept in your browser
+- Text-size controls and parchment / evening-lamp themes, and printing of
+  the current page
+- The ledger in `data/ledger.js`: 483 people, 186 places, and 347 timeline
+  entries, with the 13-name main line traced on pages 14–15
+- The Bhagavad Gita in `data/gita.js`: all 700 verses and 18 chapters in
+  Sanskrit with transliteration and English or Hindi translation, matching
+  PDF pages 1247–1279 of the printed set
+- Deep links such as `#p3723` for a page and `#gita-2-47` for a Gita verse
+
+Attribution and rights for the summaries and the Gita dataset are recorded
+in [NOTICE](NOTICE).
+
+## Project layout
+
+```
+Mahabharata-Web/
+├── assets/            # reader code: app.js and style.css
+├── data/              # vol01.js … vol10.js, ledger.js, gita.js
+├── tools/             # data checks and the Gita data builder
+├── index.html         # the reader page
+├── sw.js              # service worker for offline reading
+└── icon.svg           # site icon
+```
 
 ## License
 
-Reader software: MIT (see `LICENSE`). Page summaries: see `NOTICE` —
-non-commercial reading use; underlying translation © Bibek Debroy /
-Penguin Books. The source PDF is not included in this repository.
+MIT License. See [LICENSE](LICENSE). As stated in that file, the licence
+covers the reader software only; the page summaries in `data/` are based on
+Bibek Debroy's copyrighted translation and are not covered by it — see
+[NOTICE](NOTICE) for their terms.
