@@ -28,19 +28,15 @@ the folder with any static server and open it in a browser:
 
 ```bash
 python3 -m http.server 8000
+# with Node.js installed, to check the data files:
+node tools/smoke.js
+node tools/smoke_dom.js
 ```
 
 Then open http://localhost:8000. A local server is needed because the later
 volumes and the Gita data are loaded on demand; the service worker also only
 runs over http, and it is what lets the site work offline after the first
 visit and install like an app where supported.
-
-To check the data files, with Node.js installed:
-
-```bash
-node tools/smoke.js
-node tools/smoke_dom.js
-```
 
 ## Reading
 
